@@ -1,16 +1,16 @@
-# claude-skills
+# skills
 
-Personal collection of Claude skills, shared across machines via Git.
+Personal collection of agent skills, shared across machines via Git.
 
-Each subdirectory is a self-contained skill (a `SKILL.md` plus any `reference/` docs and `templates/` files it needs). Drop the whole folder into `~/.claude/skills/` and Claude will discover it automatically.
+Each subdirectory is a self-contained skill following the [Agent Skills standard](https://agentskills.io) (a `SKILL.md` plus any `reference/` docs and `templates/` files it needs). The same folder works unchanged in Claude Code, Pi, Codex CLI, Gemini CLI, opencode, Cursor, and any other agent that reads `SKILL.md`.
 
 ## Layout
 
 ```
 .
 ├── README.md
-├── install.sh                    ← symlink every skill into ~/.claude/skills/
-├── uninstall.sh                  ← remove the symlinks
+├── install.sh                    ← link/copy every skill into detected agent skill dirs
+├── uninstall.sh                  ← remove them again
 ├── espees-payment-integration/
 │   ├── SKILL.md
 │   ├── README.md
@@ -28,26 +28,35 @@ Each subdirectory is a self-contained skill (a `SKILL.md` plus any `reference/` 
 
 ```bash
 # 1. Clone wherever you keep your code
-git clone git@github.com:<you>/claude-skills.git ~/code/claude-skills
+git clone git@github.com:<you>/skills.git ~/code/skills
 
-# 2. Symlink every skill into ~/.claude/skills/
-cd ~/code/claude-skills
+# 2. Install into every detected agent skill directory
+cd ~/code/skills
 ./install.sh
-
-# 3. (Optional) verify
-ls -la ~/.claude/skills
 ```
 
-`install.sh` creates symlinks rather than copying, so `git pull` in the repo immediately updates the skills Claude sees. If you'd rather copy than symlink, run `./install.sh --copy`.
+`install.sh` installs into:
+
+| Target | When | Read by |
+|---|---|---|
+| `~/.agents/skills/` | always | Pi, Gemini CLI, opencode, Codex (repo scope), and other standard-compliant agents |
+| `~/.claude/skills/` | if `~/.claude` exists | Claude Code (opencode also reads this path) |
+| `~/.codex/skills/` | if `~/.codex` exists | Codex CLI (always copied — Codex skips symlinks) |
+
+Add more targets with `--dir DIR`, or replace the auto-detected list entirely with `SKILLS_DIRS=/path/a:/path/b ./install.sh`.
+
+Default mode is symlink, so `git pull` in the repo immediately updates the skills every agent sees. Use `./install.sh --copy` to copy instead (Codex is always copied regardless).
+
+You can also use a skill in a single project without installing anything: put the skill folder (or a symlink to it) in `.agents/skills/` at the project root — most agents pick up project-level skills from there.
 
 ## Adding a new skill
 
-1. Create a new directory: `mkdir my-new-skill && cd my-new-skill`.
+1. Create a new directory: `mkdir my-new-skill && cd my-new-skill`. The directory name must equal the skill `name` (lowercase, hyphens).
 2. Add a `SKILL.md` with frontmatter at the top:
    ```markdown
    ---
    name: my-new-skill
-   description: One-sentence description Claude uses to decide whether to load this skill.
+   description: What the skill does and when to use it. This is what the agent reads to decide whether to load the skill — keep it specific and under ~500 characters for maximum compatibility.
    ---
 
    # My New Skill
@@ -55,7 +64,9 @@ ls -la ~/.claude/skills
    ```
 3. (Optional) add `reference/` and `templates/` subdirectories for long-form docs and copy-paste source.
 4. Add a `README.md` for humans reading the repo on GitHub.
-5. Commit, push, run `./install.sh` on every machine that needs it.
+5. Commit, push, run `./install.sh --force` on every machine that needs it.
+
+Keep the SKILL.md body agent-agnostic: no references to a specific agent, its tools, or its config paths. Refer to bundled files by relative path (`reference/…`, `templates/…`) so any agent can resolve them.
 
 ## Why symlinks
 

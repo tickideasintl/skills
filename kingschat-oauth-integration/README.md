@@ -1,16 +1,18 @@
 # kingschat-oauth-integration
 
-Self-contained Claude skill for adding "Sign in with KingsChat" to a Next.js + NextAuth app.
+Self-contained agent skill ([Agent Skills standard](https://agentskills.io)) for adding "Sign in with KingsChat" to a Next.js + NextAuth app. Works with Claude Code, Pi, Codex CLI, Gemini CLI, opencode, and any other agent that reads `SKILL.md`.
 
-- **`SKILL.md`** — Claude reads this. Quick-start, env vars, gotchas, checklist.
+- **`SKILL.md`** — the agent reads this. Quick-start, env vars, gotchas, checklist.
 - **`reference/`** — long-form docs (upstream guide, deep dive, troubleshooting log). Bundled so the skill works offline.
 - **`templates/`** — ready-to-copy source files. Mirror the target Next.js project structure.
 
 ## Use from any machine
 
-If you've cloned the skills repo (see the parent `README.md`), this folder is already linked into `~/.claude/skills/` and Claude will discover it automatically. Just open a new project and ask Claude to "set up KingsChat sign-in using the kingschat-oauth-integration skill".
+If you've cloned the skills repo and run `./install.sh` (see the parent `README.md`), this folder is linked into your agents' skill directories and discovered automatically. Just open a new project and ask your agent to "set up KingsChat sign-in using the kingschat-oauth-integration skill".
 
-## Manual copy (without Claude)
+For a single project without installing globally, drop this folder (or a symlink) into `.agents/skills/` at the project root.
+
+## Manual copy (without an agent)
 
 ```bash
 cp -r templates/api/auth/kingschat-signin                <project>/src/app/api/auth/
