@@ -393,19 +393,11 @@ export async function GET() {
 
 ---
 
-## Integration with NextAuth.js (Optional)
+## Required NextAuth.js session bridge
 
-If you want to integrate with NextAuth.js sessions:
+The Next.js flow in this guide requires the [Credentials provider bridge](../templates/lib/auth-credentials-branch.ts) to create a NextAuth session. The signed callback token is only proof for the bridge; it does not create a session by itself.
 
-```typescript
-// After successful KingsChat authentication
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-
-// Create NextAuth session
-const session = await getServerSession(authOptions);
-// Merge KingsChat data with existing session management
-```
+If you do not use NextAuth, see the [SvelteKit adaptation](sveltekit-adaptation.md) or use your framework's session API directly in the callback after verifying the KingsChat identity.
 
 ---
 
