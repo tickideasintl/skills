@@ -1,5 +1,7 @@
 # ESPEES — SvelteKit Adaptation
 
+These examples target SvelteKit 2 and Svelte 5: call `redirect()` and `error()` without `throw` and use `onclick`; SvelteKit 1 and Svelte 4 use `throw` and `on:click`, respectively.
+
 The ESPEES integration is mostly framework-agnostic. The HTTP client (`templates/lib/espees-api.ts`) drops into SvelteKit unchanged. Only the route handlers, pages, and components need translation.
 
 ## What you can copy verbatim
