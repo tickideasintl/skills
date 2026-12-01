@@ -20,10 +20,12 @@ cp -r templates/api/auth/kingschat-session-bridge        <project>/src/app/api/a
 cp -r templates/api/auth/link-kingschat                  <project>/src/app/api/auth/
 cp -r templates/api/test/kingschat-debug                 <project>/src/app/api/test/
 cp    templates/components/auth/KingsChatButton.tsx      <project>/src/components/auth/
+cp    templates/lib/kingschat-bridge-token.ts            <project>/src/lib/
 cp    templates/types/kingschat.d.ts                     <project>/src/types/
 cat   templates/.env.example                             >> <project>/.env
 # then:
 #  - paste templates/prisma-fragment.prisma into prisma/schema.prisma and migrate
-#  - paste kingsChatTempAuthBranch from templates/lib/auth-credentials-branch.ts
+#  - generate a server-only KINGSCHAT_BRIDGE_SECRET with openssl rand -base64 32
+#  - paste the import and kingsChatTempAuthBranch from templates/lib/auth-credentials-branch.ts
 #    into your CredentialsProvider.authorize() in src/lib/auth.ts
 ```

@@ -9,8 +9,11 @@ KingsChat's flow is plain HTTP, so it ports cleanly to SvelteKit. The Next.js-sp
 | File | Where it goes in SvelteKit |
 |---|---|
 | `templates/types/kingschat.d.ts` (the `KingschatProfile` interface) | `src/lib/types/kingschat.ts` (drop the NextAuth module augmentation block) |
+| `templates/lib/kingschat-bridge-token.ts` | `src/lib/server/kingschat-bridge-token.ts` (Node runtime) |
 | `templates/.env.example` | `.env` (rename `NEXTAUTH_URL` → `PUBLIC_APP_URL`) |
 | `templates/prisma-fragment.prisma` | `prisma/schema.prisma` |
+
+Set `KINGSCHAT_BRIDGE_SECRET` to a server-only key generated with `openssl rand -base64 32`.
 
 ## What needs translation
 
@@ -42,12 +45,17 @@ The body is **identical** to the Next.js version (parse formData, fetch profile,
 ```ts
 import { redirect } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
+import { signKingsChatBridgeToken } from '$lib/server/kingschat-bridge-token';
+import { env } from '$env/dynamic/private';
 import { PUBLIC_APP_URL } from '$env/static/public';
 import type { RequestHandler } from './$types';
 
 const fail = (reason: string) => redirect(302, `${PUBLIC_APP_URL}/login?error=${reason}`);
 
-async function handle({ request }: Parameters<RequestHandler>[0]) {
+async function handle({ request }: Parameters<RequestHandler>[0]): Promise<never> {
+  const bridgeSecret = env.KINGSCHAT_BRIDGE_SECRET;
+  if (!bridgeSecret) return fail('ServerMisconfigured');
+
   let accessToken: string | undefined, error: string | undefined;
 
   if (request.method === 'POST') {
@@ -77,9 +85,7 @@ async function handle({ request }: Parameters<RequestHandler>[0]) {
   let user = await db.user.findFirst({ where: { kingsChatId: profile.id } });
   // ... (rest of the upsert: link by email or create new)
 
-  const sessionToken = Buffer.from(
-    JSON.stringify({ userId: user!.id, email: user!.email })
-  ).toString('base64url');
+  const sessionToken = signKingsChatBridgeToken(user!.id, bridgeSecret);
   return redirect(302, `${PUBLIC_APP_URL}/auth/kingschat-session-bridge?token=${sessionToken}`);
 }
 
@@ -89,7 +95,7 @@ export const POST: RequestHandler = handle;
 
 ### Session bridge — `src/routes/auth/kingschat-session-bridge/+server.ts`
 
-This is where the biggest difference lives. Instead of bridging into NextAuth via a Credentials provider, you create a SvelteKit session directly.
+Before creating a session with any of the options below, verify the callback token with `verifyKingsChatBridgeToken(token, env.KINGSCHAT_BRIDGE_SECRET)`. Reject missing or invalid tokens, and use only the returned user ID to load the current linked account. The signed token can be replayed until it expires; do not log it.
 
 #### Option A — Your app's session implementation
 
@@ -139,7 +145,7 @@ Or even simpler:
 2. **`NEXTAUTH_URL` → `PUBLIC_APP_URL`:** SvelteKit has no NextAuth-specific env var. Use the public app URL.
 3. **No `KINGSCHAT_TEMP_AUTH_` prefix:** with direct cookie writes you don't need to bridge through a credentials provider.
 4. **Route paths:** the Next.js skill uses `/api/auth/...`. SvelteKit conventions usually drop the `/api` prefix for auth (`/auth/...`). Either works — just keep the `redirect_uri` consistent with whatever you choose.
-5. **`Buffer` vs `atob/btoa`:** `Buffer` works in SvelteKit's Node adapter; if you deploy to edge (Cloudflare/Vercel Edge), use `Uint8Array` + `btoa`/`atob`.
+5. **Runtime:** The token helper uses Node's crypto APIs. For an edge adapter without Node compatibility, use a server-side session in the callback instead of a browser-visible bridge token.
 
 ## Other frameworks — the same three swaps
 

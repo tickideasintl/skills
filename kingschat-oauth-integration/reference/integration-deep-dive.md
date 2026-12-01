@@ -39,14 +39,14 @@ GET  /api/auth/kingschat-signin
 POST /api/auth/kingschat-signin/callback
            │ fetch https://connect.kingsch.at/developer/api/profile (Bearer accessToken)
            │ upsert User (by kingsChatId, then email, else create)
-           │ build base64url token { userId, email }
+           │ sign a five-minute token containing the user ID
            │ 302 → /api/auth/kingschat-session-bridge?token=…
            ▼
 GET  /api/auth/kingschat-session-bridge
-           │ decode token, fetch user
-           │ wrap as "KINGSCHAT_TEMP_AUTH_" + base64url({userId,email,timestamp})
+           │ verify signature and expiry, fetch linked user
+           │ prefix the original signed token with "KINGSCHAT_TEMP_AUTH_"
            │ signIn("credentials", { email, password: <wrapped> })
-           │ → CredentialsProvider.authorize() detects the prefix, validates TTL, returns user
+           │ → CredentialsProvider.authorize() verifies the token again and returns the user
            │ NextAuth sets session cookie
            ▼
 HTML page "Signing you in…" → setTimeout 1.2s → location.href = /dashboard
@@ -66,21 +66,20 @@ If you really want to avoid the HTML page: use a server-side cookie-set + `next/
 
 ## 4. Why the `KINGSCHAT_TEMP_AUTH_` prefix
 
-Bridging into NextAuth means calling `signIn("credentials", …)`. Credentials providers expect an email and a password. We don't have a password — we have a verified KingsChat identity. So we encode a short-lived self-signed proof into the password field:
+Bridging into NextAuth means calling `signIn("credentials", …)`. Instead of a password, send the short-lived proof issued by the callback after it validates the KingsChat identity:
 
 ```
-KINGSCHAT_TEMP_AUTH_<base64url({ userId, email, timestamp })>
+KINGSCHAT_TEMP_AUTH_<signed token>
 ```
 
 The Credentials provider's `authorize()` sniffs the prefix and validates:
 
-- `timestamp` is within 5 minutes (replay protection)
-- `userId` + `email` match a real user
-- That user has a `kingsChatId` set (so we're not allowing arbitrary login-as-anyone)
+- HMAC-SHA256 signature matches the server-only `KINGSCHAT_BRIDGE_SECRET`, and the token has not expired
+- The signed user ID identifies a current account with a `kingsChatId` and the submitted email
 
-Without all three, return null and refuse the sign-in.
+If either check fails, return null and refuse the sign-in.
 
-**Security note:** the bridge URL contains the token in the querystring, so it ends up in browser history and server logs. The 5-min TTL is your only defence; do not extend it without reason. Never log the temp token server-side. For extra hardening, store a one-time nonce in Redis and pop it on use.
+**Security note:** the bridge token is a bearer credential and can be replayed before it expires. The query string may appear in browser history or access logs. Redact it from logs and do not extend its five-minute expiry. Use a server-stored, single-use nonce if replay protection is required.
 
 ---
 

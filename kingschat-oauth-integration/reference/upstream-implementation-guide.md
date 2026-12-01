@@ -101,6 +101,7 @@ Handle the POST callback from KingsChat with direct tokens:
 import { NextResponse } from "next/server";
 import { NextRequest } from "next/server";
 import { PrismaClient } from "@prisma/client";
+import { signKingsChatBridgeToken } from "@/lib/kingschat-bridge-token";
 
 const prisma = new PrismaClient();
 
@@ -109,6 +110,11 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const bridgeSecret = process.env.KINGSCHAT_BRIDGE_SECRET;
+  if (!bridgeSecret) {
+    return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/login?error=ServerMisconfigured`);
+  }
+
   try {
     console.log("=== KingsChat Callback (POST) ===");
     
@@ -189,27 +195,10 @@ export async function POST(request: NextRequest) {
       role: user.role
     });
 
-    // Create session data
-    const sessionData = {
-      userId: user.id,
-      email: user.email,
-      name: user.name,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      role: user.role,
-      isVerified: user.isVerified,
-      kingsChatId: user.kingsChatId,
-      kingsChatConnected: user.kingsChatConnected,
-      timestamp: Date.now(),
-    };
-
-    // Encode session data for secure transport
-    const sessionToken = Buffer.from(JSON.stringify(sessionData)).toString('base64url');
-    const createSessionUrl = `${process.env.NEXTAUTH_URL}/api/auth/kingschat-create-session?token=${sessionToken}`;
-
-    console.log("Redirecting to session creation:", createSessionUrl);
-    
-    return NextResponse.redirect(createSessionUrl);
+    const sessionToken = signKingsChatBridgeToken(user.id, bridgeSecret);
+    return NextResponse.redirect(
+      `${process.env.NEXTAUTH_URL}/api/auth/kingschat-session-bridge?token=${sessionToken}`
+    );
 
   } catch (error) {
     console.error("KingsChat callback processing error:", error);
@@ -220,115 +209,10 @@ export async function POST(request: NextRequest) {
 
 ### Step 3: Create Session Handler
 
-Handle session creation and provide user feedback:
-
-**File**: `/api/auth/kingschat-create-session/route.ts`
-
-```typescript
-import { NextResponse } from "next/server";
-import { NextRequest } from "next/server";
-
-export async function GET(request: NextRequest) {
-  return handleSessionCreation(request);
-}
-
-export async function POST(request: NextRequest) {
-  return handleSessionCreation(request);
-}
-
-async function handleSessionCreation(request: NextRequest) {
-  console.log("=== KingsChat Session Creation ===");
-  
-  try {
-    const { searchParams } = new URL(request.url);
-    const token = searchParams.get("token");
-    
-    if (!token) {
-      return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/login?error=NoToken`);
-    }
-    
-    // Decode session data
-    let sessionData;
-    try {
-      sessionData = JSON.parse(Buffer.from(token, 'base64url').toString());
-    } catch (error) {
-      console.error("Invalid session token:", error);
-      return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/login?error=InvalidToken`);
-    }
-    
-    // Verify token is recent (within 5 minutes)
-    const tokenAge = Date.now() - sessionData.timestamp;
-    if (tokenAge > 5 * 60 * 1000) {
-      return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/login?error=TokenExpired`);
-    }
-    
-    // Determine redirect based on user role
-    const redirectUrl = ['ADMIN', 'FINANCE_ADMIN', 'SUPER_ADMIN'].includes(sessionData.role)
-      ? '/admin/dashboard'
-      : '/account/dashboard';
-    
-    // Create success page
-    const html = `
-<!DOCTYPE html>
-<html>
-<head>
-    <title>KingsChat Sign In Successful</title>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <style>
-        body { 
-            font-family: system-ui, -apple-system, sans-serif; 
-            margin: 0; padding: 20px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh; display: flex; align-items: center; justify-content: center;
-        }
-        .container { 
-            background: white; padding: 2rem; border-radius: 12px; 
-            box-shadow: 0 20px 40px rgba(0,0,0,0.1); max-width: 500px; text-align: center;
-        }
-        .success-icon { font-size: 3rem; margin-bottom: 1rem; }
-        .user-info { background: #f8f9fa; padding: 1rem; border-radius: 8px; margin: 1rem 0; text-align: left; }
-        .info-item { margin: 0.5rem 0; display: flex; justify-content: space-between; }
-        .btn { 
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;
-            padding: 12px 24px; border: none; border-radius: 6px; text-decoration: none;
-            display: inline-block; margin: 0.5rem; transition: transform 0.2s;
-        }
-        .btn:hover { transform: translateY(-2px); }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="success-icon">🎉</div>
-        <h1>KingsChat Authentication Successful!</h1>
-        
-        <div class="user-info">
-            <div class="info-item"><span>Email:</span><span>${sessionData.email}</span></div>
-            <div class="info-item"><span>Name:</span><span>${sessionData.name}</span></div>
-            <div class="info-item"><span>Role:</span><span>${sessionData.role}</span></div>
-            <div class="info-item"><span>KingsChat ID:</span><span>${sessionData.kingsChatId}</span></div>
-        </div>
-        
-        <a href="${redirectUrl}" class="btn">Continue to Dashboard</a>
-    </div>
-    
-    <script>
-        // Auto-redirect after 5 seconds
-        setTimeout(() => { window.location.href = '${redirectUrl}'; }, 5000);
-    </script>
-</body>
-</html>`;
-    
-    return new NextResponse(html, {
-      headers: { 'Content-Type': 'text/html' }
-    });
-    
-  } catch (error) {
-    console.error("Session creation error:", error);
-    return NextResponse.redirect(`${process.env.NEXTAUTH_URL}/login?error=SessionError`);
-  }
-}
-```
+Use the [session-bridge route template](../templates/api/auth/kingschat-session-bridge/route.ts)
+and its [Credentials provider branch](../templates/lib/auth-credentials-branch.ts).
+Both use the [shared token helper](../templates/lib/kingschat-bridge-token.ts) to
+verify the signature and expiry before establishing a NextAuth session.
 
 ---
 
@@ -359,6 +243,7 @@ export function KingsChatButton() {
 # .env.local
 NEXTAUTH_URL=http://localhost:3000
 # In production: NEXTAUTH_URL=https://yourdomain.com
+KINGSCHAT_BRIDGE_SECRET= # Server-only key generated with openssl rand -base64 32
 
 # Database connection
 DATABASE_URL="postgresql://username:password@localhost:5432/yourdb"
@@ -419,7 +304,7 @@ ALTER TABLE users ADD CONSTRAINT users_kings_chat_id_unique UNIQUE (kings_chat_i
 
 ### 1. Token Validation
 - Validate access tokens before profile requests
-- Implement token expiration checks (5-minute window for session tokens)
+- Verify the signature and expiry of each session handoff token
 - Sanitize all user input from KingsChat responses
 
 ### 2. Error Handling
@@ -428,7 +313,7 @@ ALTER TABLE users ADD CONSTRAINT users_kings_chat_id_unique UNIQUE (kings_chat_i
 - Implement graceful fallbacks for authentication failures
 
 ### 3. Session Management
-- Use secure session tokens with base64url encoding
+- Keep the bridge signing key and bearer token out of logs
 - Implement proper session cleanup and expiration
 - Consider integrating with existing NextAuth.js sessions for consistency
 
@@ -502,24 +387,17 @@ export async function GET() {
 **Solution**: Use custom implementation, bypass NextAuth provider
 
 ### 5. Session Creation Issues
-**Cause**: Invalid token encoding or expired tokens  
-**Solution**: Implement proper base64url encoding and time validation
+**Cause**: Invalid signature, expired token, or mismatched server keys
+
+**Solution**: Check the signing key configuration and start a fresh sign-in
 
 ---
 
-## Integration with NextAuth.js (Optional)
+## Required NextAuth.js session bridge
 
-If you want to integrate with NextAuth.js sessions:
+The Next.js flow in this guide requires the [Credentials provider bridge](../templates/lib/auth-credentials-branch.ts) to create a NextAuth session. The signed callback token is only proof for the bridge; it does not create a session by itself.
 
-```typescript
-// After successful KingsChat authentication
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-
-// Create NextAuth session
-const session = await getServerSession(authOptions);
-// Merge KingsChat data with existing session management
-```
+If you do not use NextAuth, see the [SvelteKit adaptation](sveltekit-adaptation.md) or use your framework's session API directly in the callback after verifying the KingsChat identity.
 
 ---
 

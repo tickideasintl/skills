@@ -1,12 +1,12 @@
 // This is NOT a standalone file — it's a snippet to paste into the top of your
 // CredentialsProvider's authorize() in src/lib/auth.ts. The branch detects the
-// "KINGSCHAT_TEMP_AUTH_" prefixed password produced by the session bridge, validates
-// the embedded user id + timestamp (5-minute TTL), and returns the user object.
+// "KINGSCHAT_TEMP_AUTH_" prefixed password produced by the session bridge, verifies
+// the signed token, and returns the user object.
 //
 // If the prefix is not present, fall through to your normal email + password handling.
 //
-// Required imports already in your auth.ts:
-//   import { db } from "./db";
+// Copy this import to the top of src/lib/auth.ts.
+import { verifyKingsChatBridgeToken } from "./kingschat-bridge-token";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -18,23 +18,16 @@ async function kingsChatTempAuthBranch(credentials: any) {
     return null; // fall through to normal credentials flow
   }
 
-  const tempToken = credentials.password.replace("KINGSCHAT_TEMP_AUTH_", "");
-  let data: { userId: string; email: string; timestamp: number };
-  try {
-    data = JSON.parse(Buffer.from(tempToken, "base64url").toString());
-  } catch {
-    return null;
-  }
-
-  // 5-minute TTL — prevents replay of a leaked bridge URL.
-  if (Date.now() - data.timestamp > 5 * 60 * 1000) return null;
+  const token = credentials.password.slice("KINGSCHAT_TEMP_AUTH_".length);
+  const userId = verifyKingsChatBridgeToken(token, process.env.KINGSCHAT_BRIDGE_SECRET);
+  if (!userId) return null;
 
   // Lazy import to keep this snippet copy-pasteable.
   const { db } = await import("./db");
   const user = await db.user.findUnique({
-    where: { id: data.userId, email: credentials.email as string },
+    where: { id: userId },
   });
-  if (!user || !user.kingsChatId) return null;
+  if (!user || !user.kingsChatId || user.email !== credentials.email) return null;
 
   return {
     id: user.id,

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { signKingsChatBridgeToken } from "@/lib/kingschat-bridge-token";
 
 // /api/auth/kingschat-signin/callback
 // KingsChat redirects here with the tokens directly in the request body (POST formData) — not
@@ -9,6 +10,8 @@ export async function POST(request: NextRequest) { return handle(request); }
 
 async function handle(request: NextRequest) {
   const baseUrl = (process.env.NEXTAUTH_URL || "http://localhost:3000").replace(/\/$/, "");
+  const bridgeSecret = process.env.KINGSCHAT_BRIDGE_SECRET;
+  if (!bridgeSecret) return NextResponse.redirect(`${baseUrl}/login?error=ServerMisconfigured`);
 
   let accessToken: string | undefined;
   let error: string | undefined;
@@ -87,10 +90,7 @@ async function handle(request: NextRequest) {
     }
   }
 
-  // Hand off to the session bridge with the user identifier encoded in a short-lived token.
-  const sessionToken = Buffer.from(
-    JSON.stringify({ userId: user.id, email: user.email })
-  ).toString("base64url");
+  const sessionToken = signKingsChatBridgeToken(user.id, bridgeSecret);
 
   return NextResponse.redirect(
     `${baseUrl}/api/auth/kingschat-session-bridge?token=${sessionToken}`
