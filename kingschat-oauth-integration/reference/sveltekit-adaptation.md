@@ -1,5 +1,7 @@
 # KingsChat — SvelteKit Adaptation
 
+These examples target SvelteKit 2 and Svelte 5: call `redirect()` and `error()` without `throw` and use `onclick`; SvelteKit 1 and Svelte 4 use `throw` and `on:click`, respectively.
+
 KingsChat's flow is plain HTTP, so it ports cleanly to SvelteKit. The Next.js-specific glue is the NextAuth credentials bridge; in SvelteKit use your app's session implementation instead.
 
 ## What you can copy verbatim
