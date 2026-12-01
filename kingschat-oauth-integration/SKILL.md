@@ -11,7 +11,7 @@ KingsChat does **not** implement standard OAuth 2.0 web flow. Don't use NextAuth
 
 - **The OAuth flow itself is framework-agnostic** (HTTP redirects, POST formData parsing, profile fetch, user upsert). Same pattern works in Next.js, SvelteKit, Remix, Express, Hono, etc.
 - **Templates in this skill target Next.js App Router + NextAuth.** They include the `KINGSCHAT_TEMP_AUTH_` Credentials-provider bridge needed to plug into NextAuth.
-- **SvelteKit users:** see `reference/sveltekit-adaptation.md`. In SvelteKit (Lucia / Auth.js / hand-rolled cookies) you can write the session cookie **directly** from the bridge route — the temp-auth-token trick and HTML interstitial both go away.
+- **SvelteKit users:** see `reference/sveltekit-adaptation.md`. Use your app's session implementation to write the session cookie **directly** from the bridge route — the temp-auth-token trick and HTML interstitial both go away.
 - **Other frameworks:** see `reference/integration-deep-dive.md` §9. Three swaps: route handler shape, session primitive, templating engine.
 
 ## What's in this skill
@@ -22,7 +22,7 @@ kingschat-oauth-integration/
 ├── reference/
 │   ├── upstream-implementation-guide.md              ← long-form, original source
 │   ├── integration-deep-dive.md                      ← the "why", state machine, fixes
-│   ├── sveltekit-adaptation.md                       ← SvelteKit equivalents (Lucia/Auth.js/raw)
+│   ├── sveltekit-adaptation.md                       ← SvelteKit equivalents and session options
 │   └── troubleshooting.md                            ← historical errors + resolutions
 └── templates/                                        ← Next.js + NextAuth
     ├── .env.example

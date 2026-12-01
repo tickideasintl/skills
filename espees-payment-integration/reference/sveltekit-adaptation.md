@@ -1,5 +1,7 @@
 # ESPEES — SvelteKit Adaptation
 
+These examples target SvelteKit 2 and Svelte 5: call `redirect()` and `error()` without `throw` and use `onclick`; SvelteKit 1 and Svelte 4 use `throw` and `on:click`, respectively.
+
 The ESPEES integration is mostly framework-agnostic. The HTTP client (`templates/lib/espees-api.ts`) drops into SvelteKit unchanged. Only the route handlers, pages, and components need translation.
 
 ## What you can copy verbatim
@@ -23,14 +25,14 @@ import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request, locals }) => {
   const session = await locals.auth();           // adapt to your auth lib (Lucia, Auth.js, etc.)
-  if (!session?.user?.id) throw error(401, 'Unauthorized');
+  if (!session?.user?.id) error(401, 'Unauthorized');
 
   const { orderId } = await request.json();
   const order = await db.order.findFirst({
     where: { id: orderId, userId: session.user.id },
     include: { product: true, payment: true },
   });
-  if (!order) throw error(404, 'Order not found');
+  if (!order) error(404, 'Order not found');
 
   if (order.payment?.espeesPaymentRef) {
     return json({
@@ -93,7 +95,7 @@ Same pattern: keep the body, swap the imports/signature. The DB transaction bloc
   }
 </script>
 
-<button type="button" on:click={startPayment} disabled={loading}>
+<button type="button" onclick={startPayment} disabled={loading}>
   {loading ? 'Redirecting…' : 'Pay with ESPEES'}
 </button>
 ```
