@@ -28,6 +28,7 @@ kingschat-oauth-integration/
     ├── .env.example
     ├── prisma-fragment.prisma
     ├── lib/auth-credentials-branch.ts                ← snippet to paste into your auth.ts
+    ├── lib/kingschat-bridge-token.ts                 ← server-only signed handoff
     ├── types/kingschat.d.ts                          ← NextAuth module augmentation
     ├── api/auth/kingschat-signin/route.ts            ← start the flow
     ├── api/auth/kingschat-signin/callback/route.ts   ← receive tokens via POST formData
@@ -41,7 +42,7 @@ kingschat-oauth-integration/
 
 1. Copy `templates/api/**` into `src/app/api/**` (preserves the route paths).
 2. Copy `templates/components/auth/KingsChatButton.tsx` and `templates/types/kingschat.d.ts` into your project.
-3. Open `templates/lib/auth-credentials-branch.ts`, copy the `kingsChatTempAuthBranch` function into your `src/lib/auth.ts`, and call it as the **first** line inside your `CredentialsProvider.authorize()`. If it returns a user, return that user; otherwise fall through to email+password.
+3. Copy `templates/lib/kingschat-bridge-token.ts` to `src/lib/`. Copy the import and `kingsChatTempAuthBranch` function from `templates/lib/auth-credentials-branch.ts` into `src/lib/auth.ts`. Call the function first inside `CredentialsProvider.authorize()`; if it returns a user, return that user, otherwise continue with normal password verification.
 4. Merge `templates/prisma-fragment.prisma` into `prisma/schema.prisma` (adds `kingsChatId`, `kingsChatUsername`, makes `passwordHash` nullable). Run `npx prisma migrate dev`.
 5. Merge `templates/.env.example` into `.env`. `NEXTAUTH_URL` **must** match the deployed origin exactly.
 6. Drop `<KingsChatButton />` into your login page.
@@ -70,6 +71,7 @@ Profile response shape: `{ profile: { id, email, username, name, avatar, ... } }
 ```bash
 NEXTAUTH_URL=https://yourapp.com      # exact deployed origin; no trailing slash
 NEXTAUTH_SECRET=...                    # openssl rand -base64 32
+KINGSCHAT_BRIDGE_SECRET=...            # separate server-only key; openssl rand -base64 32
 DATABASE_URL=...
 # No client secret — there isn't one.
 ```
@@ -85,7 +87,7 @@ KingsChatButton ──► /api/auth/kingschat-signin
                        ▼
             /api/auth/kingschat-signin/callback
                        │ fetch profile, upsert user
-                       │ redirect with base64url({userId,email})
+                       │ redirect with a signed, five-minute user ID token
                        ▼
           /api/auth/kingschat-session-bridge
                        │ signIn("credentials", { password: "KINGSCHAT_TEMP_AUTH_..." })
@@ -94,7 +96,7 @@ KingsChatButton ──► /api/auth/kingschat-signin
                   dashboard
 ```
 
-The `KINGSCHAT_TEMP_AUTH_` prefix is recognised by your `CredentialsProvider.authorize()` (via `templates/lib/auth-credentials-branch.ts`), which validates a 5-minute TTL and returns the user.
+The bridge and `CredentialsProvider.authorize()` both verify the signature and expiry before using the user ID. The Credentials branch recognises the `KINGSCHAT_TEMP_AUTH_` prefix and fetches the current linked account.
 
 ## Top 10 gotchas (full list in `reference/integration-deep-dive.md`)
 
@@ -106,7 +108,7 @@ The `KINGSCHAT_TEMP_AUTH_` prefix is recognised by your `CredentialsProvider.aut
 6. **`passwordHash` must be nullable** (or `""`) so OAuth-only users can be created.
 7. **`NEXTAUTH_URL` must match the deployed origin exactly.** A mismatch silently breaks the flow.
 8. **The HTML interstitial in the session bridge is not cosmetic.** Without the ~1.2s delay, the dashboard renders before the session cookie commits.
-9. **The 5-minute TTL on the temp auth token is your only replay defence.** Don't extend it.
+9. **The bridge token is sensitive.** Don't log it or extend the five-minute expiry. Signing prevents tampering, not replay within that window.
 10. **Set a browser-like `User-Agent` on the profile fetch.** KingsChat's edge sometimes blocks default Node UAs.
 
 ## Debug
