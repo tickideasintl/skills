@@ -10,6 +10,8 @@ export async function POST(request: NextRequest) { return handle(request); }
 
 async function handle(request: NextRequest) {
   const baseUrl = (process.env.NEXTAUTH_URL || "http://localhost:3000").replace(/\/$/, "");
+  const bridgeSecret = process.env.KINGSCHAT_BRIDGE_SECRET;
+  if (!bridgeSecret) return NextResponse.redirect(`${baseUrl}/login?error=ServerMisconfigured`);
 
   let accessToken: string | undefined;
   let error: string | undefined;
@@ -88,7 +90,7 @@ async function handle(request: NextRequest) {
     }
   }
 
-  const sessionToken = signKingsChatBridgeToken(user.id, process.env.KINGSCHAT_BRIDGE_SECRET);
+  const sessionToken = signKingsChatBridgeToken(user.id, bridgeSecret);
 
   return NextResponse.redirect(
     `${baseUrl}/api/auth/kingschat-session-bridge?token=${sessionToken}`

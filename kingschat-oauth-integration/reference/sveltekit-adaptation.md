@@ -51,6 +51,9 @@ import type { RequestHandler } from './$types';
 const fail = (reason: string) => redirect(302, `${PUBLIC_APP_URL}/login?error=${reason}`);
 
 async function handle({ request }: Parameters<RequestHandler>[0]): Promise<never> {
+  const bridgeSecret = env.KINGSCHAT_BRIDGE_SECRET;
+  if (!bridgeSecret) return fail('ServerMisconfigured');
+
   let accessToken: string | undefined, error: string | undefined;
 
   if (request.method === 'POST') {
@@ -80,7 +83,7 @@ async function handle({ request }: Parameters<RequestHandler>[0]): Promise<never
   let user = await db.user.findFirst({ where: { kingsChatId: profile.id } });
   // ... (rest of the upsert: link by email or create new)
 
-  const sessionToken = signKingsChatBridgeToken(user!.id, env.KINGSCHAT_BRIDGE_SECRET);
+  const sessionToken = signKingsChatBridgeToken(user!.id, bridgeSecret);
   throw redirect(302, `${PUBLIC_APP_URL}/auth/kingschat-session-bridge?token=${sessionToken}`);
 }
 
