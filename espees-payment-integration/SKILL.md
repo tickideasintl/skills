@@ -70,7 +70,7 @@ NEXT_PUBLIC_APP_URL=https://yourapp.com
 
 ## Assumptions the templates make
 
-- Next.js App Router (Next 13+).
+- Next.js App Router (Next 15+).
 - A NextAuth-style `auth()` helper at `@/lib/auth`.
 - A Prisma client at `@/lib/db`.
 - A Prisma `Order` model with `id`, `userId`, `totalAmount`, `orderReference?`, and a one-to-one `payment` relation.
