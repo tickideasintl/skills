@@ -1,6 +1,6 @@
 # ESPEES — SvelteKit Adaptation
 
-These examples target SvelteKit 2 and Svelte 5: call `redirect()` and `error()` without `throw` and use `onclick`; SvelteKit 1 and Svelte 4 use `throw` and `on:click`, respectively.
+These examples target SvelteKit 2.12+ and Svelte 5: call `redirect()` and `error()` without `throw`, use `onclick`, and read page data from `$app/state`; SvelteKit 1 and Svelte 4 use `throw` and `on:click`, respectively.
 
 The ESPEES integration is mostly framework-agnostic. The HTTP client (`templates/lib/espees-api.ts`) drops into SvelteKit unchanged. Only the route handlers, pages, and components need translation.
 
@@ -24,7 +24,7 @@ import { PUBLIC_APP_URL } from '$env/static/public';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request, locals }) => {
-  const session = await locals.auth();           // adapt to your auth lib (Lucia, Auth.js, etc.)
+  const session = await locals.auth();           // adapt to your app's session API
   if (!session?.user?.id) error(401, 'Unauthorized');
 
   const { orderId } = await request.json();
@@ -106,10 +106,10 @@ Same pattern: keep the body, swap the imports/signature. The DB transaction bloc
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
-  import { page } from '$app/stores';
+  import { page } from '$app/state';
 
   onMount(async () => {
-    const oid = $page.url.searchParams.get('oid');
+    const oid = page.url.searchParams.get('oid');
     if (!oid) return;
     await fetch('/api/payments/espees/confirm', {
       method: 'POST',
@@ -129,7 +129,7 @@ Same pattern: keep the body, swap the imports/signature. The DB transaction bloc
 
 1. **Env vars:** SvelteKit splits server vars (`$env/static/private`) from public ones (`$env/static/public`, requires `PUBLIC_` prefix). `ESPEES_API_KEY` must stay server-side. `PUBLIC_APP_URL` is the SvelteKit way to expose the app URL to client code.
 2. **`$lib/server/`** — any file under here is guaranteed to never reach the client. Put `espees-api.ts` there.
-3. **Auth:** `locals.auth()` is a Lucia/Auth.js convention. Adapt to whatever you use.
+3. **Auth:** The example uses Auth.js's `locals.auth()`. Adapt it to your app's session API. If you manage session cookies directly, see [Lucia's session guidance](https://lucia-auth.com/).
 4. **No `'use client'`** — Svelte components are always client+server unless explicitly server-only.
 5. **Form actions vs `+server.ts`:** you could also implement initiate/confirm as SvelteKit form actions if the rest of your app uses progressive enhancement. Either works.
 

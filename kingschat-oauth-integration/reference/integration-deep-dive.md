@@ -138,4 +138,4 @@ The KingsChat-facing parts are framework-agnostic:
 - Callback: any handler that reads POST formData and can `fetch` the profile API.
 - User upsert: any DB.
 
-The Next.js-specific glue is the NextAuth credentials bridge. In other stacks, replace it with whatever session mechanism you use (express-session, lucia-auth, your own JWT). Just keep the same idea: produce a short-lived, server-validated proof that a KingsChat-verified user is allowed to start a session.
+The Next.js-specific glue is the NextAuth credentials bridge. In other stacks, replace it with your app's server-side session API, such as `express-session` or a session cookie managed by your framework. Just keep the same idea: produce a short-lived, server-validated proof that a KingsChat-verified user is allowed to start a session.
