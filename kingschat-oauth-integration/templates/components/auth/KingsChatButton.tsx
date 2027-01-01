@@ -6,20 +6,15 @@ import { useState } from "react";
 // We use a plain <a href="..."> + onClick guard rather than next-auth's signIn() because
 // KingsChat doesn't go through the NextAuth provider pipeline — it has its own start route.
 export function KingsChatButton({
-  callbackUrl,
   className = "",
 }: {
-  callbackUrl?: string;
   className?: string;
 }) {
   const [loading, setLoading] = useState(false);
-  const href = `/api/auth/kingschat-signin${
-    callbackUrl ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ""
-  }`;
 
   return (
     <a
-      href={href}
+      href="/api/auth/kingschat-signin"
       onClick={() => setLoading(true)}
       className={
         className ||
